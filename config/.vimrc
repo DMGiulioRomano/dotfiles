@@ -21,10 +21,10 @@ set shiftround          " >> e << arrotondano a multipli di shiftwidth
 
 " ==== Ricerca ====
 set incsearch           " ricerca incrementale mentre digiti
-set hlsearch            " evidenzia tutte le occorrenze
+set nohlsearch          " a comando finito non lascia evidenziato nulla
 set ignorecase          " ricerca case-insensitive...
 set smartcase           " ...tranne se scrivi maiuscole
-" (per cancellare l'evidenziazione: :noh  oppure mappa sotto)
+" incsearch evidenzia anche il modello di :s, :g e :v mentre lo scrivi (Vim >= 8.1)
 
 " ==== Interfaccia ====
 set showcmd             " mostra i comandi parziali in basso a destra

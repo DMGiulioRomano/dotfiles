@@ -11,6 +11,9 @@ if vim.fn.filereadable(vimrc) == 1 then
     vim.cmd('source ' .. vimrc)
 end
 
+-- Anteprima dal vivo di :s mentre lo scrivi, senza finestra separata
+vim.opt.inccommand = "nosplit"
+
 vim.api.nvim_set_hl(0, "Normal", { bg = "none" })
 vim.api.nvim_set_hl(0, "NormalNC", { bg = "none" })
 vim.api.nvim_set_hl(0, "EndOfBuffer", { bg = "none" })
