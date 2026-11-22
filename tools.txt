@@ -38,6 +38,7 @@ pkg | uv             | uv             | uv
 script | claude | https://claude.ai/install.sh
 
 # ---------- App grafiche: vanno installate a mano ----------
+app | calibre          | https://calibre-ebook.com/download_osx
 app | Brave Browser    | https://brave.com/download/
 app | Firefox          | https://www.mozilla.org/firefox/new/
 app | OBS              | https://obsproject.com/download
