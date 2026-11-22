@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# bookfix — sistema metadati e nome di EPUB/PDF usando gli strumenti di calibre.
+#
+# Per ogni file:
+#   1. legge titolo/autore dal file (ebook-meta); per i PDF Liber Liber usa il
+#      frontespizio (TITOLO:/AUTORE:); se sono spazzatura, li ricava dal nome;
+#   2. cerca online (fetch-ebook-metadata) per avere l'autore in forma canonica
+#      e il titolo quando quello locale non è affidabile;
+#   3. propone il risultato, scrive i metadati e rinomina in
+#      cognome-nome-titolo.ext (con -d, dentro DIR/cognome-nome/).
+#
+# Uso:
+#   bookfix [-y] [-n] [-o] [-d DIR] file...
+#     -y   non chiede conferma
+#     -n   dry-run: mostra soltanto
+#     -o   offline: non cerca online
+#     -d   sposta in DIR/cognome-nome/ (es. /Volumes/Kindle/documents/Libri)
+#
+# Licenza: MIT
+set -eo pipefail
+[ "${BASH_VERSINFO[0]}" -ge 4 ] || { echo "bookfix: serve bash >= 4 (brew install bash)" >&2; exit 1; }
+
+CAL=/Applications/calibre.app/Contents/MacOS
+PATH="$CAL:$PATH"
+command -v ebook-meta >/dev/null || { echo "bookfix: serve calibre (brew install --cask calibre)" >&2; exit 1; }
+
+YES='' DRY='' OFFLINE='' DEST=''
+while getopts "ynod:h" o; do
+    case $o in
+        y) YES=1 ;; n) DRY=1 ;; o) OFFLINE=1 ;; d) DEST=$OPTARG ;;
+        *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    esac
+done
+shift $((OPTIND - 1))
+[ $# -gt 0 ] || { echo "uso: bookfix [-y] [-n] [-o] [-d DIR] file..." >&2; exit 1; }
+
+field() { sed -n "s/^$1 *: //p" | head -1; }
+
+# Valori che sono residui di conversione, non metadati veri.
+junk() { [[ -z $1 || $1 =~ (Microsoft Word|\.rtf|\.docx?|E-book campione|^Unknown|^tecno01$|^Catia$|^Marco Calvo$) ]]; }
+
+slug() { python3 -Ic 'import sys,unicodedata,re
+s=unicodedata.normalize("NFKD"," ".join(sys.argv[1:])).encode("ascii","ignore").decode().lower()
+print(re.sub(r"[^a-z0-9]+","-",s).strip("-"))' "$@"; }
+
+# "Nome Cognome" -> "Cognome, Nome", con le particelle italiane/europee.
+# ponytail: euristica; i cognomi composti (García Márquez) vanno corretti con [e]
+sortname() {
+    local -a w; read -ra w <<<"$1"
+    local n=${#w[@]} i=$(( ${#w[@]} - 1 ))
+    [ "$n" -le 1 ] && { echo "$1"; return; }
+    while [ "$i" -gt 1 ] && [[ ${w[i-1],,} =~ ^(de|di|da|del|della|van|von|la|le|du|des|dos)$ ]]; do i=$((i - 1)); done
+    echo "${w[*]:i}, ${w[*]:0:i}"
+}
+
+for f in "$@"; do
+    [ -f "$f" ] || { echo "salto: $f (non è un file)"; continue; }
+    ext=${f##*.}; ext=${ext,,}
+    meta=$(ebook-meta "$f" 2>/dev/null)
+    t=$(field 'Title' <<<"$meta")
+    araw=$(field 'Author(s)' <<<"$meta")
+    a=${araw%% \[*}; a=${a%% & *}
+    s=$(sed -n 's/.*\[\(.*\)\]$/\1/p' <<<"$araw")
+    isbn=$(field 'Identifiers' <<<"$meta" | grep -o 'isbn:[0-9Xx]*' | cut -d: -f2 || true)
+    src='file'
+
+    # Frontespizio Liber Liber: autoritativo per i loro PDF.
+    if [ "$ext" = pdf ] && command -v pdftotext >/dev/null; then
+        fp=$(pdftotext -l 4 "$f" - 2>/dev/null || true)
+        lt=$(sed -n 's/^TITOLO: *//p' <<<"$fp" | head -1)
+        la=$(sed -n 's/^AUTORE: *//p' <<<"$fp" | head -1)
+        if [[ -n $lt && -n $la && $lt != "$la" ]]; then
+            t=$lt; s=$la; a="${la#*, } ${la%%,*}"; src=liberliber
+        fi
+    fi
+
+    # Nome del file: ripulisce i suffissi di z-library e "(Autore)".
+    base=$(basename "${f%.*}")
+    base=$(sed -E 's/ *\((z-library|[^)]*1lib)[^)]*\)//g' <<<"$base")
+    if junk "$t"; then
+        t=$(sed -E 's/ *\([^)]*\)//g; s/_/ /g' <<<"$base"); src=filename
+    fi
+    if junk "$a"; then
+        a=$(sed -nE 's/.*\(([^)]*)\).*/\1/p' <<<"$base"); s=
+    fi
+    # "Calvino Italo - 1947 - Titolo" -> "Titolo"
+    t=$(sed -E 's/^.* - [0-9]{4} - //; s/ *\((z-library|[^)]*1lib)[^)]*\)//g' <<<"$t")
+
+    # Ricerca online: autore canonico sempre, titolo solo se il locale è debole.
+    if [ -z "$OFFLINE" ]; then
+        q=(-t "$t"); [ -n "$a" ] && q+=(-a "$a"); [ -n "$isbn" ] && q=(-i "$isbn")
+        on=$(fetch-ebook-metadata -d 20 "${q[@]}" 2>/dev/null || true)
+        ot=$(field 'Title' <<<"$on"); oa=$(field 'Author(s)' <<<"$on"); oa=${oa%% & *}
+        if [ -n "$oa" ]; then
+            [ "$(slug "$oa")" != "$(slug "$a")" ] && s=
+            a=$oa
+            [[ $src = filename && -n $ot ]] && t=$ot
+            src="$src+online"
+        fi
+    fi
+
+    [ -n "$s" ] || s=$(sortname "$a")
+    warn=
+    [ -z "$a" ] && warn="autore mancante"
+    [[ $src = filename ]] && warn="ricavato solo dal nome del file"
+    read -ra w <<<"$a"; [ "${#w[@]}" -ge 3 ] && [[ $src != *online* ]] && warn="${warn:+$warn; }controlla il cognome"
+
+    while :; do
+        cog=${s%%,*}; nom=${s#*, }; [ "$cog" = "$s" ] && nom=
+        name="$(slug "$cog" "$nom" "$t").$ext"
+        dir=$(dirname "$f"); [ -n "$DEST" ] && dir="$DEST/$(slug "$cog" "$nom")"
+        printf '\n%s\n  titolo : %s\n  autore : %s  [%s]\n  fonte  : %s\n  -> %s/%s\n' \
+            "$f" "$t" "$a" "$s" "$src" "$dir" "$name"
+        [ -n "$warn" ] && printf '  ATTENZIONE: %s\n' "$warn"
+        [ -n "$DRY" ] && continue 2
+        [ -n "$YES" ] && [ -z "$warn" ] && break
+        read -rp "  [Y]es / [n]o / [e]dit: " r </dev/tty
+        case ${r,,} in
+            n*) continue 2 ;;
+            e*) read -rep "  titolo: " -i "$t" t </dev/tty
+                read -rep "  autore: " -i "$a" a </dev/tty
+                read -rep "  ordinamento (Cognome, Nome): " -i "$s" s </dev/tty
+                warn= ;;
+            *) break ;;
+        esac
+    done
+
+    ebook-meta "$f" -t "$t" -a "$a" --author-sort "$s" >/dev/null
+    mkdir -p "$dir"
+    if [ "$dir/$name" -ef "$f" ]; then :
+    elif [ -e "$dir/$name" ]; then echo "  esiste già, non sposto: $dir/$name"; continue
+    else mv "$f" "$dir/$name"
+        sdr="${f%.*}.sdr"; [ -d "$sdr" ] && mv "$sdr" "$dir/${name%.*}.sdr"
+    fi
+    echo "  ok"
+done
