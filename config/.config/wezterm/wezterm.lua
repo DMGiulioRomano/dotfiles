@@ -106,6 +106,11 @@ config.colors = {
   },
 }
 
+-- Nel tema chiaro il testo di Catppuccin Latte è grigio (#4c4f69): lo voglio nero
+if config.color_scheme == 'Catppuccin Latte' then
+  config.colors.foreground = '#000000'
+end
+
 -- Forza WezTerm a usare il titolo del pannello attivo,
 -- aggirando il problema di Neovim con TERM=wezterm
 wezterm.on('format-tab-title', function(tab)
