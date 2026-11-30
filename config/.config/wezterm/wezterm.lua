@@ -75,6 +75,35 @@ config.keys = {
   },
 }
 
+-- Cmd + click apre il link sotto il cursore nel browser.
+-- Le varianti con mouse_reporting = true servono quando il programma in
+-- esecuzione (es. Claude Code) cattura il mouse: senza, il click non arriva
+-- a WezTerm. Il binding su Down con Nop evita che il click venga inoltrato.
+config.mouse_bindings = {
+  {
+    event = { Up = { streak = 1, button = 'Left' } },
+    mods = 'SUPER',
+    action = wezterm.action.OpenLinkAtMouseCursor,
+  },
+  {
+    event = { Down = { streak = 1, button = 'Left' } },
+    mods = 'SUPER',
+    action = wezterm.action.Nop,
+  },
+  {
+    event = { Up = { streak = 1, button = 'Left' } },
+    mods = 'SUPER',
+    mouse_reporting = true,
+    action = wezterm.action.OpenLinkAtMouseCursor,
+  },
+  {
+    event = { Down = { streak = 1, button = 'Left' } },
+    mods = 'SUPER',
+    mouse_reporting = true,
+    action = wezterm.action.Nop,
+  },
+}
+
 -- Tema in funzione della modalità di sistema (chiara/scura).
 -- WezTerm ricarica la config da solo quando la modalità cambia.
 local function tema_per_aspetto()
