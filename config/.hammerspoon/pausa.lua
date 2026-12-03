@@ -1,5 +1,5 @@
--- Ogni `lavoro` secondi copre tutti gli schermi con pixel casuali bianchi e
--- neri per `pausa` secondi. Il conteggio non dipende da mouse e tastiera:
+-- Ogni `lavoro` secondi copre tutti gli schermi con un rumore continuo in scala
+-- di grigi per `pausa` secondi. Il conteggio non dipende da mouse e tastiera:
 -- si ferma solo quando il Mac è in stop o quando lo si sospende dal menu.
 
 local M = {}
@@ -24,36 +24,111 @@ local HTML = [[
 </style>
 <canvas id="c"></canvas>
 <div id="conto"><span id="n">%d</span><small>guarda lontano · Esc per saltare</small></div>
-<script>
-  const c = document.getElementById('c'), g = c.getContext('2d');
-  // Il lato dei quadratini scivola verso un bersaglio casuale, che cambia ogni
-  // 2-5 secondi e alterna grana fine e grossa (le due metà, in scala logaritmica,
-  // dell'intervallo MIN-MAX).
-  const MIN = %d, MAX = %d;
-  let grossa = Math.random() < 0.5;
-  function estrai() {
-    grossa = !grossa;
-    return MIN * Math.pow(MAX / MIN, (Math.random() + (grossa ? 1 : 0)) / 2);
+<script id="shader" type="x-shader/x-fragment">
+  precision highp float;
+  uniform vec2 centro;
+  uniform float grana, periodo, z, armoniche, rugosita, ampiezza;
+
+  // Hash su interi esatti: con i decimali due celle vicine possono arrotondare
+  // in modo diverso lo stesso vertice, e nell'immagine compaiono tagli netti.
+  float permuta(float x) {
+    x = floor(mod(x, 289.0) + 0.5);
+    return floor(mod((x * 34.0 + 1.0) * x, 289.0) + 0.5);
   }
-  let lato = estrai(), bersaglio = estrai(), cambio = 0;
-  function disegna() {
-    if (Date.now() >= cambio) {
-      bersaglio = estrai();
-      cambio = Date.now() + 2000 + Math.random() * 3000;
+  vec3 gradiente(vec3 p) {
+    float h = permuta(permuta(permuta(p.z) + p.y) + p.x);
+    float angolo = h * 2.399963, alto = 1.0 - (2.0 * h + 1.0) / 291.0;
+    return vec3(sqrt(1.0 - alto * alto) * vec2(cos(angolo), sin(angolo)), alto);
+  }
+
+  // Rumore di Perlin 3D: due dimensioni sono lo schermo, la terza è il tempo
+  float rumore(vec3 p) {
+    vec3 i = floor(p), f = p - i;
+    vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec2 o = vec2(0.0, 1.0);
+    #define N(k) dot(gradiente(i + k), f - k)
+    return mix(
+      mix(mix(N(o.xxx), N(o.yxx), u.x), mix(N(o.xyx), N(o.yyx), u.x), u.y),
+      mix(mix(N(o.xxy), N(o.yxy), u.x), mix(N(o.xyy), N(o.yyy), u.x), u.y), u.z);
+  }
+
+  void main() {
+    vec2 q = (gl_FragCoord.xy - centro) * grana / periodo;
+    // Ruota il reticolo rispetto allo schermo, per non vederne le righe
+    float s = (q.x + q.y) * -0.211324865, t = z * 0.577350269;
+    vec3 p = vec3(q + s + t, (q.x + q.y) * -0.577350269 + t);
+    // Come nel Noise TOP: ogni armonica raddoppia la frequenza e pesa `rugosita`
+    // volte la precedente
+    float n = rumore(p), peso = 1.0;
+    for (int k = 1; k <= 8; k++) {
+      if (float(k) > armoniche) break;
+      p = p * 2.0 + 17.3;
+      peso *= rugosita;
+      n += peso * rumore(p);
     }
-    lato *= Math.pow(bersaglio / lato, 0.2);
-    const l = Math.round(lato);
-    c.width = Math.ceil(innerWidth / l);
-    c.height = Math.ceil(innerHeight / l);
-    c.style.width = c.width * l + 'px';
-    c.style.height = c.height * l + 'px';
-    const img = g.createImageData(c.width, c.height);
-    const px = new Uint32Array(img.data.buffer);
-    for (let i = 0; i < px.length; i++) px[i] = Math.random() < 0.5 ? 0xff000000 : 0xffffffff;
-    g.putImageData(img, 0, 0);
+    gl_FragColor = vec4(vec3(clamp(0.5 + ampiezza * n, 0.0, 1.0)), 1.0);
   }
-  disegna();
-  setInterval(disegna, 1000 / %f);
+</script>
+<script>
+  const GRANA = %d, PERIODO_MIN = %f, PERIODO_MAX = %f, VELOCITA = %f;
+  const c = document.getElementById('c'), gl = c.getContext('webgl');
+  c.width = Math.ceil(innerWidth / GRANA);
+  c.height = Math.ceil(innerHeight / GRANA);
+  c.style.width = c.width * GRANA + 'px';
+  c.style.height = c.height * GRANA + 'px';
+  gl.viewport(0, 0, c.width, c.height);
+
+  const prog = gl.createProgram();
+  function compila(tipo, testo) {
+    const sh = gl.createShader(tipo);
+    gl.shaderSource(sh, testo);
+    gl.compileShader(sh);
+    gl.attachShader(prog, sh);
+  }
+  compila(gl.VERTEX_SHADER, 'attribute vec2 v; void main() { gl_Position = vec4(v, 0.0, 1.0); }');
+  compila(gl.FRAGMENT_SHADER, document.getElementById('shader').textContent);
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+  // Un solo triangolo che copre tutto lo schermo
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const v = gl.getAttribLocation(prog, 'v');
+  gl.enableVertexAttribArray(v);
+  gl.vertexAttribPointer(v, 2, gl.FLOAT, false, 0, 0);
+  const u = nome => gl.getUniformLocation(prog, nome);
+  const uPeriodo = u('periodo'), uZ = u('z');
+  gl.uniform2f(u('centro'), c.width / 2, c.height / 2);
+  gl.uniform1f(u('grana'), GRANA);
+  gl.uniform1f(u('armoniche'), %d);
+  gl.uniform1f(u('rugosita'), %f);
+  gl.uniform1f(u('ampiezza'), %f);
+
+  // Il periodo alterna bersagli stretti e larghi, in scala
+  // logaritmica, passando dall'uno all'altro in 6-12 secondi.
+  let largo = Math.random() < 0.5;
+  function estrai() {
+    largo = !largo;
+    return Math.random() * 0.3 + (largo ? 0.7 : 0);
+  }
+  let da = estrai(), a = estrai(), k = 0, durata = 6 + Math.random() * 6;
+  let periodo, z = Math.random() * 100, prima = performance.now();
+
+  function disegna() {
+    const ora = performance.now(), dt = Math.min((ora - prima) / 1000, 0.1);
+    prima = ora;
+    z += dt * VELOCITA;
+    k += dt / durata;
+    if (k >= 1) { da = a; a = estrai(); k = 0; durata = 6 + Math.random() * 6; }
+    periodo = PERIODO_MIN * Math.pow(PERIODO_MAX / PERIODO_MIN, da + (a - da) * k * k * (3 - 2 * k));
+    gl.uniform1f(uPeriodo, periodo);
+    gl.uniform1f(uZ, z);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  function ciclo() {
+    disegna();
+    requestAnimationFrame(ciclo);
+  }
+  ciclo();
 </script>
 ]]
 
@@ -83,7 +158,8 @@ local function inizia_pausa()
   in_pausa = true
   sospeso = false
   rimasti = cfg.pausa
-  local html = HTML:format(cfg.pausa, cfg.pixel_min, cfg.pixel_max, cfg.fotogrammi)
+  local html = HTML:format(cfg.pausa, cfg.grana, cfg.periodo_min, cfg.periodo_max, cfg.velocita,
+    cfg.armoniche, cfg.rugosita, cfg.ampiezza)
   for _, schermo in ipairs(hs.screen.allScreens()) do
     local s = hs.webview.new(schermo:fullFrame())
     s:level(hs.canvas.windowLevels.screenSaver)

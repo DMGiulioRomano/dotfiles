@@ -9,9 +9,15 @@ require('pausa').avvia {
   lavoro = 20 * 60,    -- intervallo fra una pausa e l'altra
   pausa = 60,          -- durata della pausa
   preavviso = 10,      -- quanto prima arriva la notifica
-  fotogrammi = 5,      -- rumore: fotogrammi al secondo (alto = sfarfallio)
-  pixel_min = 1,       -- lato dei quadratini, in punti, quando la grana è fine
-  pixel_max = 80,      -- e quando è grossa (uguali = grandezza fissa)
+
+  -- Rumore: fra parentesi il parametro equivalente del Noise TOP di TouchDesigner
+  periodo_min = 4,     -- larghezza delle onde, in punti, quando sono fitte (Period)
+  periodo_max = 600,   -- e quando sono larghe (uguali = larghezza fissa)
+  velocita = 0.5,      -- quanto in fretta si trasformano, 0 = ferme (Translate Z)
+  armoniche = 2,       -- strati di dettaglio sopra le onde, da 0 a 8 (Harmonics)
+  rugosita = 0.3,      -- peso di quel dettaglio, da 0 a 1 (Roughness)
+  ampiezza = 0.9,      -- contrasto (Amplitude)
+  grana = 1,           -- lato dei quadratini, in punti, 1 = liscio (Resolution)
 }
 
 -- Ricaricamento automatico. I file in ~/.hammerspoon sono symlink (stow):
