@@ -41,6 +41,7 @@ script | claude | https://claude.ai/install.sh
 app | calibre          | https://calibre-ebook.com/download_osx
 app | Brave Browser    | https://brave.com/download/
 app | Firefox          | https://www.mozilla.org/firefox/new/
+app | Hammerspoon      | https://www.hammerspoon.org/
 app | OBS              | https://obsproject.com/download
 app | Obsidian         | https://obsidian.md/download
 app | OpenWhispr       | https://openwhispr.com/
