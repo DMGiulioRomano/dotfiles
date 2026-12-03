@@ -34,8 +34,21 @@ local HTML = [[
     for (let i = 0; i < px.length; i++) px[i] = Math.random() < 0.5 ? 0xff000000 : 0xffffffff;
     g.putImageData(img, 0, 0);
   }
-  disegna();
-  setInterval(disegna, 1000 / %f);
+  // La velocità scivola verso un bersaglio casuale, che cambia ogni 2-5 secondi.
+  // Estrazione logaritmica: i ritmi lenti escono spesso quanto quelli veloci.
+  const MIN = %f, MAX = %f;
+  const estrai = () => MIN * Math.pow(MAX / MIN, Math.random());
+  let velocita = estrai(), bersaglio = estrai(), cambio = 0;
+  function ciclo() {
+    disegna();
+    if (Date.now() >= cambio) {
+      bersaglio = estrai();
+      cambio = Date.now() + 2000 + Math.random() * 3000;
+    }
+    velocita += (bersaglio - velocita) * 0.3;
+    setTimeout(ciclo, 1000 / velocita);
+  }
+  ciclo();
 </script>
 ]]
 
@@ -65,7 +78,7 @@ local function inizia_pausa()
   in_pausa = true
   sospeso = false
   rimasti = cfg.pausa
-  local html = HTML:format(cfg.pausa, cfg.pixel, cfg.pixel, cfg.fotogrammi)
+  local html = HTML:format(cfg.pausa, cfg.pixel, cfg.pixel, cfg.fotogrammi_min, cfg.fotogrammi_max)
   for _, schermo in ipairs(hs.screen.allScreens()) do
     local s = hs.webview.new(schermo:fullFrame())
     s:level(hs.canvas.windowLevels.screenSaver)

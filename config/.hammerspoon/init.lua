@@ -7,10 +7,11 @@ hs.dockicon.hide()
 -- Pausa dallo schermo. Tempi in secondi.
 require('pausa').avvia {
   lavoro = 20 * 60,    -- intervallo fra una pausa e l'altra
-  pausa = 20,          -- durata della pausa
+  pausa = 60,          -- durata della pausa
   preavviso = 10,      -- quanto prima arriva la notifica
-  fotogrammi = 2.5,    -- rumore: fotogrammi al secondo (alto = sfarfallio)
-  pixel = 8,           -- lato di ogni pixel, in punti
+  fotogrammi_min = 1,  -- rumore: fotogrammi al secondo nei momenti lenti
+  fotogrammi_max = 8,  -- e in quelli veloci (uguali = velocità fissa)
+  pixel = 1,           -- lato di ogni pixel, in punti
 }
 
 -- Ricaricamento automatico. I file in ~/.hammerspoon sono symlink (stow):
