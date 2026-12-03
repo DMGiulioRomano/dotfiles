@@ -9,9 +9,9 @@ require('pausa').avvia {
   lavoro = 20 * 60,    -- intervallo fra una pausa e l'altra
   pausa = 60,          -- durata della pausa
   preavviso = 10,      -- quanto prima arriva la notifica
-  fotogrammi_min = 1,  -- rumore: fotogrammi al secondo nei momenti lenti
-  fotogrammi_max = 8,  -- e in quelli veloci (uguali = velocità fissa)
-  pixel = 1,           -- lato di ogni pixel, in punti
+  fotogrammi = 5,      -- rumore: fotogrammi al secondo (alto = sfarfallio)
+  pixel_min = 1,       -- lato dei quadratini, in punti, quando la grana è fine
+  pixel_max = 80,      -- e quando è grossa (uguali = grandezza fissa)
 }
 
 -- Ricaricamento automatico. I file in ~/.hammerspoon sono symlink (stow):

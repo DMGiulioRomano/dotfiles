@@ -14,7 +14,7 @@ local HTML = [[
 <!DOCTYPE html>
 <style>
   html, body { margin: 0; height: 100%%; overflow: hidden; background: #000; }
-  canvas { width: 100vw; height: 100vh; image-rendering: pixelated; }
+  canvas { display: block; image-rendering: pixelated; }
   #conto {
     position: fixed; top: 50%%; left: 50%%; transform: translate(-50%%, -50%%);
     padding: 24px 40px; background: #000; color: #fff; text-align: center;
@@ -26,29 +26,34 @@ local HTML = [[
 <div id="conto"><span id="n">%d</span><small>guarda lontano · Esc per saltare</small></div>
 <script>
   const c = document.getElementById('c'), g = c.getContext('2d');
-  c.width = Math.ceil(innerWidth / %d);
-  c.height = Math.ceil(innerHeight / %d);
-  const img = g.createImageData(c.width, c.height);
-  const px = new Uint32Array(img.data.buffer);
-  function disegna() {
-    for (let i = 0; i < px.length; i++) px[i] = Math.random() < 0.5 ? 0xff000000 : 0xffffffff;
-    g.putImageData(img, 0, 0);
+  // Il lato dei quadratini scivola verso un bersaglio casuale, che cambia ogni
+  // 2-5 secondi e alterna grana fine e grossa (le due metà, in scala logaritmica,
+  // dell'intervallo MIN-MAX).
+  const MIN = %d, MAX = %d;
+  let grossa = Math.random() < 0.5;
+  function estrai() {
+    grossa = !grossa;
+    return MIN * Math.pow(MAX / MIN, (Math.random() + (grossa ? 1 : 0)) / 2);
   }
-  // La velocità scivola verso un bersaglio casuale, che cambia ogni 2-5 secondi.
-  // Estrazione logaritmica: i ritmi lenti escono spesso quanto quelli veloci.
-  const MIN = %f, MAX = %f;
-  const estrai = () => MIN * Math.pow(MAX / MIN, Math.random());
-  let velocita = estrai(), bersaglio = estrai(), cambio = 0;
-  function ciclo() {
-    disegna();
+  let lato = estrai(), bersaglio = estrai(), cambio = 0;
+  function disegna() {
     if (Date.now() >= cambio) {
       bersaglio = estrai();
       cambio = Date.now() + 2000 + Math.random() * 3000;
     }
-    velocita += (bersaglio - velocita) * 0.3;
-    setTimeout(ciclo, 1000 / velocita);
+    lato *= Math.pow(bersaglio / lato, 0.2);
+    const l = Math.round(lato);
+    c.width = Math.ceil(innerWidth / l);
+    c.height = Math.ceil(innerHeight / l);
+    c.style.width = c.width * l + 'px';
+    c.style.height = c.height * l + 'px';
+    const img = g.createImageData(c.width, c.height);
+    const px = new Uint32Array(img.data.buffer);
+    for (let i = 0; i < px.length; i++) px[i] = Math.random() < 0.5 ? 0xff000000 : 0xffffffff;
+    g.putImageData(img, 0, 0);
   }
-  ciclo();
+  disegna();
+  setInterval(disegna, 1000 / %f);
 </script>
 ]]
 
@@ -78,7 +83,7 @@ local function inizia_pausa()
   in_pausa = true
   sospeso = false
   rimasti = cfg.pausa
-  local html = HTML:format(cfg.pausa, cfg.pixel, cfg.pixel, cfg.fotogrammi_min, cfg.fotogrammi_max)
+  local html = HTML:format(cfg.pausa, cfg.pixel_min, cfg.pixel_max, cfg.fotogrammi)
   for _, schermo in ipairs(hs.screen.allScreens()) do
     local s = hs.webview.new(schermo:fullFrame())
     s:level(hs.canvas.windowLevels.screenSaver)
