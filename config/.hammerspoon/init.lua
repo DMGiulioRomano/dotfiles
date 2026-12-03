@@ -11,14 +11,14 @@ require('pausa').avvia {
   preavviso = 10,      -- quanto prima arriva la notifica
 
   -- Rumore: fra parentesi il parametro equivalente del Noise TOP di TouchDesigner
-  periodo_min = 50,     -- larghezza delle onde, in punti, quando sono fitte (Period)
-  periodo_max = 100,   -- e quando sono larghe (uguali = larghezza fissa)
-  velocita = 0.5,      -- quanto in fretta si trasformano, 0 = ferme (Translate Z)
-  armoniche = 2,       -- strati di dettaglio sopra le onde, da 0 a 8 (Harmonics)
-  rugosita = 0.2,      -- peso di quel dettaglio, da 0 a 1 (Roughness)
-  ampiezza = 0.8,      -- contrasto (Amplitude)
+  periodo_min = 500,     -- larghezza delle onde, in punti, quando sono fitte (Period)
+  periodo_max = 600,   -- e quando sono larghe (uguali = larghezza fissa)
+  velocita = 0.04,      -- quanto in fretta si trasformano, 0 = ferme (Translate Z)
+  armoniche = 1,       -- strati di dettaglio sopra le onde, da 0 a 8 (Harmonics)
+  rugosita = 1,      -- peso di quel dettaglio, da 0 a 1 (Roughness)
+  ampiezza = 1.8,      -- contrasto (Amplitude)
   grana = 1,           -- lato dei quadratini, in punti, 1 = liscio (Resolution)
-  pellicola = 0.2,     -- grana fine tipo pellicola sopra le onde, 0 = assente
+  pellicola = 0.08,     -- grana fine tipo pellicola sopra le onde, 0 = assente
 }
 
 -- Ricaricamento automatico. I file in ~/.hammerspoon sono symlink (stow):
