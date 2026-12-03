@@ -58,13 +58,14 @@ local HTML = [[
     float s = (q.x + q.y) * -0.211324865, t = z * 0.577350269;
     vec3 p = vec3(q + s + t, (q.x + q.y) * -0.577350269 + t);
     // Come nel Noise TOP: ogni armonica raddoppia la frequenza e pesa `rugosita`
-    // volte la precedente
+    // volte la precedente. Con un numero decimale l'ultima entra in parte.
     float n = rumore(p), peso = 1.0;
     for (int k = 1; k <= 8; k++) {
-      if (float(k) > armoniche) break;
+      float quota = min(armoniche - float(k - 1), 1.0);
+      if (quota <= 0.0) break;
       p = p * 2.0 + 17.3;
       peso *= rugosita;
-      n += peso * rumore(p);
+      n += quota * peso * rumore(p);
     }
     gl_FragColor = vec4(vec3(clamp(0.5 + ampiezza * n, 0.0, 1.0)), 1.0);
   }
@@ -99,7 +100,7 @@ local HTML = [[
   const uPeriodo = u('periodo'), uZ = u('z');
   gl.uniform2f(u('centro'), c.width / 2, c.height / 2);
   gl.uniform1f(u('grana'), GRANA);
-  gl.uniform1f(u('armoniche'), %d);
+  gl.uniform1f(u('armoniche'), %f);
   gl.uniform1f(u('rugosita'), %f);
   gl.uniform1f(u('ampiezza'), %f);
 
@@ -155,11 +156,13 @@ end
 
 local function inizia_pausa()
   if in_pausa then return end
+  -- Prima di cambiare stato: se un valore non è valido la pausa non resta a metà
+  local grana = math.max(1, math.floor(cfg.grana + 0.5))
+  local html = HTML:format(math.ceil(cfg.pausa), grana, cfg.periodo_min, cfg.periodo_max,
+    cfg.velocita, cfg.armoniche, cfg.rugosita, cfg.ampiezza)
   in_pausa = true
   sospeso = false
-  rimasti = cfg.pausa
-  local html = HTML:format(cfg.pausa, cfg.grana, cfg.periodo_min, cfg.periodo_max, cfg.velocita,
-    cfg.armoniche, cfg.rugosita, cfg.ampiezza)
+  rimasti = math.ceil(cfg.pausa)
   for _, schermo in ipairs(hs.screen.allScreens()) do
     local s = hs.webview.new(schermo:fullFrame())
     s:level(hs.canvas.windowLevels.screenSaver)
