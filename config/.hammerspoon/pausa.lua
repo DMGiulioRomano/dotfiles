@@ -26,8 +26,8 @@ local HTML = [[
 <div id="conto"><span id="n">%d</span><small>guarda lontano · Esc per saltare</small></div>
 <script id="shader" type="x-shader/x-fragment">
   precision highp float;
-  uniform vec2 centro;
-  uniform float grana, periodo, z, armoniche, rugosita, ampiezza;
+  uniform vec2 centro, seme;
+  uniform float grana, periodo, z, armoniche, rugosita, ampiezza, pellicola;
 
   // Hash su interi esatti: con i decimali due celle vicine possono arrotondare
   // in modo diverso lo stesso vertice, e nell'immagine compaiono tagli netti.
@@ -52,8 +52,16 @@ local HTML = [[
       mix(mix(N(o.xxy), N(o.yxy), u.x), mix(N(o.xyy), N(o.yyy), u.x), u.y), u.z);
   }
 
+  // Rumore bianco, un valore indipendente per ogni pixel
+  float bianco(vec2 p) {
+    vec3 q = fract(p.xyx * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+  }
+
   void main() {
-    vec2 q = (gl_FragCoord.xy - centro) * grana / periodo;
+    // Tutti i pixel di un quadretto di lato `grana` leggono lo stesso punto
+    vec2 q = ((floor(gl_FragCoord.xy / grana) + 0.5) * grana - centro) / periodo;
     // Ruota il reticolo rispetto allo schermo, per non vederne le righe
     float s = (q.x + q.y) * -0.211324865, t = z * 0.577350269;
     vec3 p = vec3(q + s + t, (q.x + q.y) * -0.577350269 + t);
@@ -67,16 +75,18 @@ local HTML = [[
       peso *= rugosita;
       n += quota * peso * rumore(p);
     }
-    gl_FragColor = vec4(vec3(clamp(0.5 + ampiezza * n, 0.0, 1.0)), 1.0);
+    float grigio = clamp(0.5 + ampiezza * n, 0.0, 1.0);
+    // Grana da pellicola: sempre fine, sommata dopo tutto il resto
+    vec2 g = gl_FragCoord.xy + seme;
+    grigio += pellicola * (bianco(g) + bianco(g + 511.7) - 1.0);
+    gl_FragColor = vec4(vec3(clamp(grigio, 0.0, 1.0)), 1.0);
   }
 </script>
 <script>
   const GRANA = %d, PERIODO_MIN = %f, PERIODO_MAX = %f, VELOCITA = %f;
   const c = document.getElementById('c'), gl = c.getContext('webgl');
-  c.width = Math.ceil(innerWidth / GRANA);
-  c.height = Math.ceil(innerHeight / GRANA);
-  c.style.width = c.width * GRANA + 'px';
-  c.style.height = c.height * GRANA + 'px';
+  c.width = innerWidth;
+  c.height = innerHeight;
   gl.viewport(0, 0, c.width, c.height);
 
   const prog = gl.createProgram();
@@ -97,12 +107,13 @@ local HTML = [[
   gl.enableVertexAttribArray(v);
   gl.vertexAttribPointer(v, 2, gl.FLOAT, false, 0, 0);
   const u = nome => gl.getUniformLocation(prog, nome);
-  const uPeriodo = u('periodo'), uZ = u('z');
+  const uPeriodo = u('periodo'), uZ = u('z'), uSeme = u('seme');
   gl.uniform2f(u('centro'), c.width / 2, c.height / 2);
   gl.uniform1f(u('grana'), GRANA);
   gl.uniform1f(u('armoniche'), %f);
   gl.uniform1f(u('rugosita'), %f);
   gl.uniform1f(u('ampiezza'), %f);
+  gl.uniform1f(u('pellicola'), %f);
 
   // Il periodo alterna bersagli stretti e larghi, in scala
   // logaritmica, passando dall'uno all'altro in 6-12 secondi.
@@ -114,6 +125,7 @@ local HTML = [[
   let da = estrai(), a = estrai(), k = 0, durata = 6 + Math.random() * 6;
   let periodo, z = Math.random() * 100, prima = performance.now();
 
+  let scatto = -1;
   function disegna() {
     const ora = performance.now(), dt = Math.min((ora - prima) / 1000, 0.1);
     prima = ora;
@@ -123,6 +135,11 @@ local HTML = [[
     periodo = PERIODO_MIN * Math.pow(PERIODO_MAX / PERIODO_MIN, da + (a - da) * k * k * (3 - 2 * k));
     gl.uniform1f(uPeriodo, periodo);
     gl.uniform1f(uZ, z);
+    // La grana cambia 24 volte al secondo, come al cinema
+    if (Math.floor(ora * 0.024) !== scatto) {
+      scatto = Math.floor(ora * 0.024);
+      gl.uniform2f(uSeme, Math.floor(Math.random() * 1000), Math.floor(Math.random() * 1000));
+    }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   function ciclo() {
@@ -159,7 +176,7 @@ local function inizia_pausa()
   -- Prima di cambiare stato: se un valore non è valido la pausa non resta a metà
   local grana = math.max(1, math.floor(cfg.grana + 0.5))
   local html = HTML:format(math.ceil(cfg.pausa), grana, cfg.periodo_min, cfg.periodo_max,
-    cfg.velocita, cfg.armoniche, cfg.rugosita, cfg.ampiezza)
+    cfg.velocita, cfg.armoniche, cfg.rugosita, cfg.ampiezza, cfg.pellicola or 0)
   in_pausa = true
   sospeso = false
   rimasti = math.ceil(cfg.pausa)
