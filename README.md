@@ -82,6 +82,7 @@ nuovo, ti dice che va aggiunto alla lista.
 | `bash`      | `~/.bashrc`, `~/.bash_profile` (sourcano `~/.aliases`) |
 | `local-bin` | `~/.local/bin/concat` + man page, `~/.local/bin/tmux-main`, `~/.local/bin/bookfix` (metadati e nomi di EPUB/PDF con calibre) |
 | `config`    | `~/.config/nvim/init.lua`, `~/.config/wezterm/wezterm.lua`, `~/.hammerspoon/`, `~/.vimrc`, `~/.tmux.conf` |
+| `claude`    | `~/.claude/settings.json`, `~/.claude/keybindings.json` — impostazioni globali e scorciatoie di Claude Code (modalità vim inclusa) |
 
 ## Selezione shell
 
