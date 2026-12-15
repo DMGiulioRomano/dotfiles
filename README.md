@@ -65,7 +65,7 @@ MacPorts chiede la password di `sudo`.
 |----------|---------|
 | `pkg`    | comando da shell, con il nome del pacchetto per `brew` e per MacPorts |
 | `script` | programma che si installa con il suo script ufficiale |
-| `app`    | app grafica: non viene installata, compare in fondo con il link per scaricarla |
+| `app`    | app da scaricare a mano (grafica o `.pkg`, come Vagrant): non viene installata, compare in fondo con il link; è presente se c'è `nome.app` o il comando `nome` in minuscolo |
 | `ignore` | glob che `--audit` non deve segnalare |
 
 `--audit` confronta `tools.txt` con ciò che trova fuori dalle cartelle di sistema:

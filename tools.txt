@@ -3,7 +3,8 @@
 #
 #   pkg    | comando | formula brew | port MacPorts   installato dal gestore
 #   script | comando | url                            installer ufficiale via curl
-#   app    | nome    | url                            app grafica, solo elencata
+#   app    | nome    | url                            app da scaricare a mano, solo elencata
+#                                                   (presente se c'è nome.app o il comando nome in minuscolo)
 #   ignore | glob                                     --audit non lo segnala
 #
 # Nella colonna "comando" va un nome che esiste solo se il pacchetto è
@@ -48,6 +49,7 @@ app | OpenWhispr       | https://openwhispr.com/
 app | Pritunl          | https://client.pritunl.com/
 app | Rectangle        | https://rectangleapp.com/
 app | Sonic Visualiser | https://www.sonicvisualiser.org/download.html
+app | Vagrant          | https://developer.hashicorp.com/vagrant/install
 app | VirtualBox       | https://www.virtualbox.org/wiki/Downloads
 app | WezTerm          | https://wezterm.org/install/macos.html
 
@@ -60,6 +62,8 @@ ignore | VBox*
 ignore | vbox*
 ignore | VirtualBox*
 ignore | org.virtualbox.*
+ignore | vagrant
+ignore | com.vagrant.*
 ignore | com.pritunl.*
 ignore | net.johnmacfarlane.pandoc
 ignore | org.macports.*

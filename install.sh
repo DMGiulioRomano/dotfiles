@@ -479,8 +479,11 @@ run_tools() {
     fi
 }
 
+# Presente anche se non ha un .app ma il comando omonimo in minuscolo è nel
+# PATH: alcune "app" si installano da .pkg in /opt (Vagrant).
 app_is_present() {
-    [ -d "/Applications/$1.app" ] || [ -d "$HOME/Applications/$1.app" ]
+    [ -d "/Applications/$1.app" ] || [ -d "$HOME/Applications/$1.app" ] ||
+        command -v "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" >/dev/null 2>&1
 }
 
 # Sempre in fondo all'output: le app non hanno un gestore che le installi.
