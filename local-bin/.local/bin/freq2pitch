@@ -1,0 +1,14 @@
+#!/bin/sh
+# freq2pitch — frequenza in Hz -> nota e numero MIDI più vicini (La4 = 440 Hz).
+# Uso: freq2pitch <frequenza_in_Hz>
+[ $# -eq 1 ] || { echo "Uso: freq2pitch <frequenza in Hz>" >&2; exit 1; }
+awk -v f="$1" 'BEGIN {
+  if (f !~ /^[0-9]+(\.[0-9]+)?$/ || f + 0 <= 0) {
+    print "Errore: la frequenza deve essere un numero positivo" > "/dev/stderr"; exit 1
+  }
+  m = 69 + 12 * log(f / 440) / log(2)
+  if (m < -0.5) { print "Errore: frequenza sotto il MIDI 0 (8.18 Hz)" > "/dev/stderr"; exit 1 }
+  m = int(m + 0.5)
+  split("C C# D D# E F F# G G# A A# B", n, " ")
+  printf "Frequenza: %s Hz\nPitch più vicino: %s%d (MIDI %d)\n", f, n[m % 12 + 1], int(m / 12) - 1, m
+}'

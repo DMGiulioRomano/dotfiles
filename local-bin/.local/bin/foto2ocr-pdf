@@ -1,0 +1,42 @@
+#!/bin/zsh
+# foto2ocr-pdf — tutte le immagini di una cartella in un unico PDF con testo OCR.
+# Uso: foto2ocr-pdf <cartella> <output.pdf>
+# Immagini (maiuscole o minuscole): png, jpg, jpeg, tif, tiff, bmp, gif, in ordine di nome.
+# OCR in italiano, con l'inglese come ripiego. Richiede img2pdf e ocrmypdf.
+setopt extended_glob
+
+if (( $# < 2 )); then
+  echo "Uso: ${0:t} <cartella> <output.pdf>" >&2
+  exit 1
+fi
+folder=$1 output=$2
+
+if [[ ! -d $folder ]]; then
+  echo "Errore: '$folder' non è una cartella." >&2
+  exit 1
+fi
+
+for cmd in img2pdf ocrmypdf; do
+  if (( ! $+commands[$cmd] )); then
+    echo "Errore: manca '$cmd' (brew install img2pdf ocrmypdf)." >&2
+    exit 1
+  fi
+done
+
+images=( $folder/*.(#i)(png|jpg|jpeg|tif|tiff|bmp|gif)(N.) )
+if (( ${#images} == 0 )); then
+  echo "Nessuna immagine trovata in '$folder'." >&2
+  exit 1
+fi
+echo "Trovate ${#images} immagini."
+
+tmp=$(mktemp "${TMPDIR:-/tmp}/foto2ocr.XXXXXX") || exit 1
+trap 'rm -f "$tmp"' EXIT
+
+echo "Unisco le immagini in un PDF..."
+img2pdf $images -o $tmp || { echo "Errore durante img2pdf." >&2; exit 1; }
+
+echo "Applico l'OCR..."
+ocrmypdf --language ita+eng $tmp $output || { echo "Errore durante ocrmypdf." >&2; exit 1; }
+
+echo "PDF con OCR creato: $output"

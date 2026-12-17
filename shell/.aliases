@@ -76,3 +76,13 @@ concat() {
 
     _copy_to_clipboard < "$out" && echo "Copiato $out nella clipboard."
 }
+
+# PDF A5 -> A4 con due pagine affiancate per foglio (in ordine, non impaginato a libretto).
+# Uso: a5_to_a4_2up input.pdf output.pdf   (pdfjam arriva con TeX Live)
+a5_to_a4_2up() {
+    if [ $# -ne 2 ]; then
+        echo "Uso: a5_to_a4_2up input.pdf output.pdf" >&2
+        return 1
+    fi
+    pdfjam --nup 2x1 --landscape --a4paper "$1" -o "$2"
+}

@@ -34,6 +34,9 @@ pkg | tree           | tree           | tree
 pkg | htop           | htop           | htop
 pkg | gh             | gh             | gh
 pkg | uv             | uv             | uv
+pkg | direnv         | direnv         | direnv
+pkg | img2pdf        | img2pdf        | py-img2pdf
+pkg | ocrmypdf       | ocrmypdf       | ocrmypdf
 
 # ---------- Installer ufficiali ----------
 script | claude | https://claude.ai/install.sh
