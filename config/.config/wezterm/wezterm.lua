@@ -111,6 +111,8 @@ config.keys = {
   -- Split (i default usano ^, scomodo sulla tastiera italiana)
   { key = 'd', mods = 'SUPER', action = wezterm.action.SplitHorizontal { domain = 'CurrentPaneDomain' } },
   { key = 'd', mods = 'SUPER|SHIFT', action = wezterm.action.SplitVertical { domain = 'CurrentPaneDomain' } },
+  -- Chiude solo il pane attivo (Cmd+W chiude tutta la tab)
+  { key = 'w', mods = 'SUPER|SHIFT', action = wezterm.action.CloseCurrentPane { confirm = true } },
   -- Navigazione tra pane
   { key = 'LeftArrow', mods = 'ALT|SHIFT', action = wezterm.action.ActivatePaneDirection 'Left' },
   { key = 'RightArrow', mods = 'ALT|SHIFT', action = wezterm.action.ActivatePaneDirection 'Right' },
