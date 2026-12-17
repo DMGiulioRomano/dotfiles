@@ -12,7 +12,7 @@ done
 unset _brew
 # Header e librerie di Homebrew per compilare dai sorgenti (es. estensioni C di pip).
 if [ -n "${HOMEBREW_PREFIX:-}" ]; then
-    export CPATH="$HOMEBREW_PREFIX/include${CPATH:+:$CPATH}"
-    export LIBRARY_PATH="$HOMEBREW_PREFIX/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
+    case ":${CPATH:-}:" in *":$HOMEBREW_PREFIX/include:"*) ;; *) export CPATH="$HOMEBREW_PREFIX/include${CPATH:+:$CPATH}";; esac
+    case ":${LIBRARY_PATH:-}:" in *":$HOMEBREW_PREFIX/lib:"*) ;; *) export LIBRARY_PATH="$HOMEBREW_PREFIX/lib${LIBRARY_PATH:+:$LIBRARY_PATH}";; esac
 fi
 launchctl setenv WEZTERM_CONFIG_FILE "$HOME/.config/wezterm/wezterm.lua"
