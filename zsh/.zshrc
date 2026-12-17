@@ -19,6 +19,11 @@ source "$HOME/.zsh/repo-completions.zsh"
 source "$HOME/.zsh/claude-locale.zsh"
 source "$HOME/.zsh/ollama.zsh"
 
+# Spazi -> _ nei nomi dei file della cartella corrente. Con -n mostra solo
+# l'anteprima; zmv non sovrascrive file esistenti.
+autoload -Uz zmv
+rename_spaces() { zmv "$@" '(* *)' '${1// /_}' }
+
 # Aggiunge le man page utente (~/.local/share/man) al MANPATH, se la
 # directory esiste e non è già presente. Usa 'manpath' per non perdere
 # i percorsi di sistema quando MANPATH non è ancora impostato.
