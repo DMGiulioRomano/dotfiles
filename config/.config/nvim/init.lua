@@ -11,6 +11,13 @@ if vim.fn.filereadable(vimrc) == 1 then
     vim.cmd('source ' .. vimrc)
 end
 
+-- Undo persistente in una cartella solo di Neovim: il .vimrc la imposta a
+-- ~/.vim/undo, ma il formato degli undo file di Neovim è incompatibile con
+-- quello di Vim (E824) e i due editor si rovinerebbero la cronologia a vicenda.
+local undodir = vim.fn.stdpath('state') .. '/undo'
+vim.fn.mkdir(undodir, 'p')
+vim.opt.undodir = undodir
+
 -- Anteprima dal vivo di :s mentre lo scrivi, senza finestra separata
 vim.opt.inccommand = "nosplit"
 
