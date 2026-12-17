@@ -11,6 +11,11 @@ autoload -Uz compinit && compinit
 # Includi i file nascosti (dotfile) nel completamento con Tab
 _comp_options+=(globdots)
 
+# direnv: variabili d'ambiente per repo (.envrc)
+command -v direnv >/dev/null && eval "$(direnv hook zsh)"
+# Completamenti per repo da .zsh_completions/ (vedi il file)
+source "$HOME/.zsh/repo-completions.zsh"
+
 # Aggiunge le man page utente (~/.local/share/man) al MANPATH, se la
 # directory esiste e non è già presente. Usa 'manpath' per non perdere
 # i percorsi di sistema quando MANPATH non è ancora impostato.
