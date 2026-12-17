@@ -34,6 +34,7 @@ pkg | tree           | tree           | tree
 pkg | htop           | htop           | htop
 pkg | gh             | gh             | gh
 pkg | uv             | uv             | uv
+pkg | direnv         | direnv         | direnv
 
 # ---------- Installer ufficiali ----------
 script | claude | https://claude.ai/install.sh

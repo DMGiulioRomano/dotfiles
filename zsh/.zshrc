@@ -15,6 +15,9 @@ _comp_options+=(globdots)
 command -v direnv >/dev/null && eval "$(direnv hook zsh)"
 # Completamenti per repo da .zsh_completions/ (vedi il file)
 source "$HOME/.zsh/repo-completions.zsh"
+# Claude Code con modelli locali e gestione del servizio Ollama
+source "$HOME/.zsh/claude-locale.zsh"
+source "$HOME/.zsh/ollama.zsh"
 
 # Aggiunge le man page utente (~/.local/share/man) al MANPATH, se la
 # directory esiste e non è già presente. Usa 'manpath' per non perdere
