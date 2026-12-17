@@ -159,7 +159,7 @@ local function tema_per_aspetto()
   if wezterm.gui and not wezterm.gui.get_appearance():find('Dark') then
     return 'Catppuccin Latte'
   end
-  return 'shades-of-purple'
+  return 'Catppuccin Mocha'
 end
 
 config.color_scheme = tema_per_aspetto()
@@ -167,7 +167,7 @@ config.color_scheme = tema_per_aspetto()
 -- Tab nella barra del titolo, alla stessa altezza dei pulsanti della finestra
 config.window_decorations = 'INTEGRATED_BUTTONS|RESIZE'
 
--- Barra del titolo e tab dello stesso viola del tema
+-- Barra del titolo e tab dello stesso colore di sfondo del tema
 local tema = wezterm.color.get_builtin_schemes()[config.color_scheme]
 config.window_frame = {
   active_titlebar_bg = tema.background,
