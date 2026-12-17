@@ -24,3 +24,62 @@ vim.opt.inccommand = "nosplit"
 vim.api.nvim_set_hl(0, "Normal", { bg = "none" })
 vim.api.nvim_set_hl(0, "NormalNC", { bg = "none" })
 vim.api.nvim_set_hl(0, "EndOfBuffer", { bg = "none" })
+
+-- ---------- Plugin (lazy.nvim) e language server gl-ls ----------
+local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
+if not vim.uv.fs_stat(lazypath) then
+	vim.fn.system({
+		"git", "clone", "--filter=blob:none",
+		"https://github.com/folke/lazy.nvim.git",
+		"--branch=stable", lazypath,
+	})
+end
+vim.opt.rtp:prepend(lazypath)
+
+require("lazy").setup({
+	{
+		"hrsh7th/nvim-cmp",
+		dependencies = { "hrsh7th/cmp-nvim-lsp" },
+		config = function()
+			local cmp = require("cmp")
+			cmp.setup({
+				sources = { { name = "nvim_lsp" } },
+				completion = { keyword_length = 0 },
+				mapping = cmp.mapping.preset.insert({
+					["<CR>"] = cmp.mapping(function(fallback)
+						if cmp.visible() then
+							cmp.confirm({ select = true })
+						else
+							fallback()
+							cmp.complete()
+						end
+					end, { "i", "s" }),
+					["<Tab>"] = cmp.mapping.select_next_item(),
+					["<S-Tab>"] = cmp.mapping.select_prev_item(),
+				}),
+			})
+		end,
+	},
+})
+
+require("glls")
+
+local function glls_colors()
+	vim.api.nvim_set_hl(0, "@lsp.type.struct.yaml", { fg = "#f38ba8" })     -- axes/stack/base
+	vim.api.nvim_set_hl(0, "@lsp.type.namespace.yaml", { fg = "#cba6f7" })  -- streams
+	vim.api.nvim_set_hl(0, "@lsp.type.class.yaml", { fg = "#a6e3a1" })      -- nomi degli stream
+	vim.api.nvim_set_hl(0, "@lsp.type.decorator.yaml", { fg = "#800020" })  -- spread
+end
+glls_colors()
+vim.api.nvim_create_autocmd("ColorScheme", { callback = glls_colors })
+
+vim.lsp.inlay_hint.enable(true)
+vim.keymap.set("n", "K", vim.lsp.buf.hover)
+vim.keymap.set("n", "<leader>ca", vim.lsp.buf.code_action)
+
+vim.o.updatetime = 500
+vim.api.nvim_create_autocmd("CursorHold", {
+	callback = function()
+		vim.lsp.buf.hover()
+	end,
+})
