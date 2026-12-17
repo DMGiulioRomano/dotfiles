@@ -65,5 +65,6 @@
       "**Trusted repo**: The git repository the agent started in (its working directory) — /Users/giuliodemattia/Downloads, which has no tracked files and no configured remotes",
       "**Org-specific CLIs**: None configured"
     ]
-  }
+  },
+  "promptSuggestionEnabled": false
 }
