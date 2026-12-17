@@ -10,6 +10,37 @@ config.send_composed_key_when_left_alt_is_pressed = true
 
 -- disabilita 'dead key' per evitare che tilde richieda secondo tasto
 config.use_dead_keys = false
+-- anche Option destro compone i caratteri
+config.send_composed_key_when_right_alt_is_pressed = true
+
+-- Finestra
+config.window_padding = { left = 12, right = 12, top = 8, bottom = 8 }
+config.initial_cols = 220
+config.initial_rows = 50
+
+-- Tab bar a riquadri (necessaria per le tab a freccia di format-tab-title)
+config.use_fancy_tab_bar = false
+config.tab_max_width = 60
+
+-- Niente campanella, scrollback ampio
+config.audible_bell = 'Disabled'
+config.visual_bell = { fade_in_duration_ms = 0, fade_out_duration_ms = 0 }
+config.scrollback_lines = 10000
+
+-- Link cliccabili: URL, link markdown [testo](url) e percorsi assoluti
+local hyperlink_rules = wezterm.default_hyperlink_rules()
+table.insert(hyperlink_rules, 1, {
+  -- markdown [testo](https://...) -> solo l'URL
+  regex = [=[\[[^\]]*\]\((https?://[^\s)]+)\)]=],
+  format = '$1',
+  highlight = 1,
+})
+-- Percorso assoluto Unix con 2+ segmenti -> scheme openpath (vedi open-uri)
+table.insert(hyperlink_rules, {
+  regex = [[/(?:[a-zA-Z0-9_.~-]+/){1,}[a-zA-Z0-9_.~-]*/?]],
+  format = 'openpath:$0',
+})
+config.hyperlink_rules = hyperlink_rules
 
 -- Definizione delle scorciatoie personalizzate
 config.keys = {
@@ -73,6 +104,18 @@ config.keys = {
     mods = 'SUPER',
     action = wezterm.action.SendKey { key = 'PageDown' },
   },
+  -- Finestre e tab
+  { key = 'n', mods = 'SUPER', action = wezterm.action.SpawnWindow },
+  { key = 't', mods = 'SUPER', action = wezterm.action.SpawnTab 'CurrentPaneDomain' },
+  { key = 'w', mods = 'SUPER', action = wezterm.action.CloseCurrentTab { confirm = true } },
+  -- Split (i default usano ^, scomodo sulla tastiera italiana)
+  { key = 'd', mods = 'SUPER', action = wezterm.action.SplitHorizontal { domain = 'CurrentPaneDomain' } },
+  { key = 'd', mods = 'SUPER|SHIFT', action = wezterm.action.SplitVertical { domain = 'CurrentPaneDomain' } },
+  -- Navigazione tra pane
+  { key = 'LeftArrow', mods = 'ALT|SHIFT', action = wezterm.action.ActivatePaneDirection 'Left' },
+  { key = 'RightArrow', mods = 'ALT|SHIFT', action = wezterm.action.ActivatePaneDirection 'Right' },
+  { key = 'UpArrow', mods = 'ALT|SHIFT', action = wezterm.action.ActivatePaneDirection 'Up' },
+  { key = 'DownArrow', mods = 'ALT|SHIFT', action = wezterm.action.ActivatePaneDirection 'Down' },
 }
 
 -- Cmd + click apre il link sotto il cursore nel browser.
@@ -80,6 +123,12 @@ config.keys = {
 -- esecuzione (es. Claude Code) cattura il mouse: senza, il click non arriva
 -- a WezTerm. Il binding su Down con Nop evita che il click venga inoltrato.
 config.mouse_bindings = {
+  -- Click semplice: copia la selezione, non apre link
+  {
+    event = { Up = { streak = 1, button = 'Left' } },
+    mods = 'NONE',
+    action = wezterm.action.CompleteSelection 'ClipboardAndPrimarySelection',
+  },
   {
     event = { Up = { streak = 1, button = 'Left' } },
     mods = 'SUPER',
@@ -140,16 +189,77 @@ if config.color_scheme == 'Catppuccin Latte' then
   config.colors.foreground = '#000000'
 end
 
--- Forza WezTerm a usare il titolo del pannello attivo,
--- aggirando il problema di Neovim con TERM=wezterm
-wezterm.on('format-tab-title', function(tab)
-  -- Usa il titolo del pannello attivo se disponibile
-  local pane_title = tab.active_pane.title
-  if pane_title and #pane_title > 0 then
-    return pane_title
+-- Cmd+click: cartella -> nuova tab li'; file di testo -> nuova tab con nvim;
+-- file binario -> app predefinita; URL -> Firefox
+wezterm.on('open-uri', function(window, pane, uri)
+  if uri:match('^openpath:') then
+    local path = uri:gsub('^openpath:', '')
+    local last = path:match('([^/]+)/?$') or ''
+    local is_file = not path:match('/$') and last:match('%.')
+    if is_file then
+      -- ponytail: deny-list di estensioni non editabili, da allungare se ne serve un'altra
+      local binary_exts = {
+        pdf=true, sv=true,
+        mp3=true, wav=true, aif=true, aiff=true, flac=true, ogg=true, m4a=true, caf=true,
+        mp4=true, mov=true, mkv=true, avi=true, m4v=true, webm=true,
+        jpg=true, jpeg=true, png=true, gif=true, bmp=true, tiff=true, tif=true, webp=true, ico=true, heic=true,
+        zip=true, gz=true, tar=true, dmg=true, pkg=true, app=true,
+      }
+      local ext = path:match('%.([^.]+)$')
+      if ext and binary_exts[ext:lower()] then
+        wezterm.open_with('file://' .. path)
+      else
+        local dir = path:match('^(.*)/[^/]*$') or '.'
+        window:perform_action(
+          wezterm.action.SpawnCommandInNewTab { cwd = dir, args = { 'nvim', path } },
+          pane
+        )
+      end
+    else
+      window:perform_action(
+        wezterm.action.SpawnCommandInNewTab { cwd = path:gsub('/$', '') },
+        pane
+      )
+    end
+    return false
   end
-  -- Altrimenti, usa il titolo predefinito della tab
-  return tab.tab_title
+  wezterm.open_with(uri, 'org.mozilla.firefox')
+  return false
+end)
+
+-- A destra: cartella del pane attivo e ora
+wezterm.on('update-status', function(window, _)
+  window:set_left_status('')
+  local pane = window:active_pane()
+  local uri = pane and pane:get_current_working_dir()
+  local path = uri and (uri.file_path or '') or ''
+  path = path:gsub('^' .. os.getenv('HOME'), '~'):gsub('/$', '')
+  window:set_right_status(wezterm.format({
+    { Background = { Color = tema.background } }, { Foreground = { Color = tema.brights[1] } },
+    { Text = '  ' .. path .. '   ' .. wezterm.strftime('%H:%M') .. '  ' },
+  }))
+end)
+
+-- Titolo delle tab: riquadro a freccia con "cartella  processo", colori dal tema
+wezterm.on('format-tab-title', function(tab)
+  local pane = tab.active_pane
+  local tab_bg = tab.is_active and tema.ansi[5] or tema.brights[1]
+  local tab_fg = tab.is_active and tema.background or tema.foreground
+
+  local uri = pane.current_working_dir
+  local folder = uri and ((uri.file_path or ''):match('([^/]+)/*$') or '') or ''
+  local proc = (pane.foreground_process_name or ''):match('([^/]+)$') or ''
+  if proc:find('claude') then proc = 'Claude Code' end
+  local label = folder ~= '' and (folder .. '  ' .. proc) or proc
+
+  return wezterm.format({
+    { Background = { Color = tema.background } }, { Foreground = { Color = tab_bg } },
+    { Text = '\u{e0b2}' },
+    { Background = { Color = tab_bg } }, { Foreground = { Color = tab_fg } },
+    { Text = ' ' .. label .. ' ' },
+    { Background = { Color = tema.background } }, { Foreground = { Color = tab_bg } },
+    { Text = '\u{e0b0}' },
+  })
 end)
 
 return config
