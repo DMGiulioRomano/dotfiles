@@ -59,6 +59,16 @@
     "~/github/DMGiulioRomano/skills"
   ],
   "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$HOME/github/DMGiulioRomano/skills/.claude/statusline.py\" --turno"
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Bash",
