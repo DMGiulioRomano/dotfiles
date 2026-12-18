@@ -16,7 +16,7 @@
   "model": "opus",
   "statusLine": {
     "type": "command",
-    "command": "python3 \"$HOME/github/DMGiulioRomano/skills/.claude/statusline.py\""
+    "command": "python3 \"$HOME/.claude/statusline.py\""
   },
   "enabledPlugins": {
     "zoom-plugin@synced": false,
@@ -64,7 +64,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/github/DMGiulioRomano/skills/.claude/statusline.py\" --turno"
+            "command": "python3 \"$HOME/.claude/statusline.py\" --turno"
           }
         ]
       }
