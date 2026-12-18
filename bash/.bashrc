@@ -125,8 +125,11 @@ HISTFILESIZE=20000
 shopt -s histappend
 
 # All'apertura del terminale entra nella sessione tmux predefinita,
-# solo se non ha gia' un client collegato: le altre tab restano bash normali
-if [ -z "$TMUX" ] && [ -t 0 ] && [ -t 1 ] && [ -x "$HOME/.local/bin/tmux-main" ] \
+# solo se non ha gia' un client collegato: le altre tab restano bash normali.
+# Senza tmux installato si salta: list-clients fallirebbe con output vuoto
+# e la condizione sui client risulterebbe vera.
+if [ -z "$TMUX" ] && [ -t 0 ] && [ -t 1 ] && command -v tmux >/dev/null 2>&1 \
+   && [ -x "$HOME/.local/bin/tmux-main" ] \
    && [ -z "$(tmux list-clients -t "=main" 2>/dev/null)" ]; then
     "$HOME/.local/bin/tmux-main"
 fi
