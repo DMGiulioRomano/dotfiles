@@ -2,7 +2,7 @@
 """Status line di Claude Code, su due righe.
 
 Riga 1: cartella, git, modello ed effort, durata, costo stimato, righe modificate.
-Riga 2: token, contesto, limiti 5 ore e 7 giorni con il ritmo settimanale.
+Riga 2: contesto, token dell'ultimo turno, limiti 5 ore e 7 giorni con il ritmo settimanale.
 
 Claude Code passa i dati come JSON su stdin e mostra cio' che si stampa su stdout.
 I limiti arrivano solo con un abbonamento e dopo la prima risposta della sessione.
@@ -10,6 +10,10 @@ I limiti arrivano solo con un abbonamento e dopo la prima risposta della session
 Il costo dell'ultimo turno e' il totale meno quello di fine turno precedente.
 La status line salva l'ultimo totale visto; con --turno (hook UserPromptSubmit)
 quel valore diventa la base del turno che comincia.
+
+I token del JSON non sono cumulativi: total_input_tokens e' il contesto attuale,
+total_output_tokens l'output dell'ultima chiamata. I token del turno si sommano
+quindi dal transcript, dal punto in cui l'hook --turno ne ha salvato la dimensione.
 """
 import json
 import math
@@ -147,12 +151,47 @@ def costo_ultimo_turno(sessione, totale):
     return totale - base if totale >= base else totale
 
 
+def token_ultimo_turno(sessione, transcript):
+    """(token totali, token in output) delle chiamate API dall'inizio del turno; None se non noto.
+
+    Il transcript ripete lo stesso messaggio su piu' righe: si conta una volta per id.
+    I subagenti scrivono in transcript separati e non sono compresi.
+    """
+    inizio = leggi_numero(file_stato(sessione, "inizio") or "")
+    if inizio is None or not transcript:
+        return None
+    usi = {}
+    # shortcut: rilegge il turno a ogni aggiornamento; salvare l'offset gia' letto se diventa lento.
+    with open(transcript, "rb") as file:
+        file.seek(int(inizio))
+        for riga in file:
+            try:
+                voce = json.loads(riga)
+            except ValueError:
+                continue  # riga ancora a meta' mentre Claude Code la scrive
+            messaggio = voce.get("message") if voce.get("type") == "assistant" else None
+            if isinstance(messaggio, dict) and messaggio.get("usage"):
+                usi[messaggio.get("id")] = messaggio["usage"]
+    if not usi:
+        return None
+    campi = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
+    totale = sum(u.get(c) or 0 for u in usi.values() for c in campi)
+    return totale, sum(u.get("output_tokens") or 0 for u in usi.values())
+
+
 def nuovo_turno():
-    """Hook UserPromptSubmit: il totale visto a fine turno diventa la base del nuovo."""
-    sessione = json.load(sys.stdin).get("session_id")
+    """Hook UserPromptSubmit: fissa le basi del turno che comincia (costo e punto nel transcript)."""
+    dati = json.load(sys.stdin)
+    sessione = dati.get("session_id")
     base = file_stato(sessione, "base")
-    if base is not None:
-        scrivi_numero(base, leggi_numero(file_stato(sessione, "visto")) or 0.0)
+    if base is None:
+        return
+    scrivi_numero(base, leggi_numero(file_stato(sessione, "visto")) or 0.0)
+    try:
+        dimensione = os.path.getsize(dati.get("transcript_path") or "")
+    except OSError:
+        dimensione = 0  # primo prompt: il transcript non esiste ancora
+    scrivi_numero(file_stato(sessione, "inizio"), dimensione)
 
 
 def riga_sessione(dati):
@@ -194,13 +233,16 @@ def riga_sessione(dati):
 def riga_consumi(dati):
     parti = []
     contesto = dati.get("context_window") or {}
-    token = (contesto.get("total_input_tokens") or 0) + (
-        contesto.get("total_output_tokens") or 0
-    )
-    parti.append(f"token {compatto(token)}")
     usato = contesto.get("used_percentage")
     if usato is not None:
-        parti.append(barra("contesto", usato))
+        dimensione = compatto(contesto.get("total_input_tokens") or 0)
+        parti.append(barra("contesto", usato, dimensione))
+    try:
+        turno = token_ultimo_turno(dati.get("session_id"), dati.get("transcript_path"))
+    except OSError:
+        turno = None
+    if turno is not None:
+        parti.append(f"turno {compatto(turno[0])} · out {compatto(turno[1])}")
 
     limiti = dati.get("rate_limits") or {}
     cinque = limiti.get("five_hour") or {}
