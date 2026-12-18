@@ -26,7 +26,7 @@
     "cowork-plugin-management@synced": false,
     "cc-plugin-telemetry@builtin": false,
     "watch@claude-video": true,
-    "ponytail@ponytail": true
+    "ponytail@ponytail": false
   },
   "spinnerTipsEnabled": false,
   "modelSettings": {
