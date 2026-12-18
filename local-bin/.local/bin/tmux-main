@@ -2,6 +2,8 @@
 # Apre la sessione tmux "main", creandola se non esiste.
 S=main
 DIR="$HOME/github/DMGiulioRomano/formazione_sou"
+# Su una macchina dove il repo non sta li' (es. una VM), parte dalla home
+[ -d "$DIR" ] || DIR="$HOME"
 
 if ! tmux has-session -t "=$S" 2>/dev/null; then
   # Finestra 1: un pane
