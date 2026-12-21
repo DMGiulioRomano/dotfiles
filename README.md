@@ -82,7 +82,7 @@ nuovo, ti dice che va aggiunto alla lista.
 | `bash`      | `~/.bashrc`, `~/.bash_profile` (sourcano `~/.aliases`) |
 | `local-bin` | `~/.local/bin/concat` + man page, `~/.local/bin/tmux-main`, `~/.local/bin/bookfix` (metadati e nomi di EPUB/PDF con calibre), `~/.local/bin/bookcheck` (controllo automatico della qualità di un EPUB: corsivi, paragrafi spezzati, OCR) |
 | `config`    | `~/.config/nvim/init.lua`, `~/.config/wezterm/wezterm.lua`, `~/.hammerspoon/`, `~/.vimrc`, `~/.tmux.conf` |
-| `claude`    | `~/.claude/settings.json`, `~/.claude/keybindings.json` — impostazioni globali e scorciatoie di Claude Code (modalità vim inclusa) |
+| `claude`    | `~/.claude/CLAUDE.md` (istruzioni globali), `~/.claude/rules/` (regole modulari), `~/.claude/hooks/`, `~/.claude/settings.json`, `~/.claude/keybindings.json`, `~/.claude/statusline.py` — tutta la configurazione sempre attiva di Claude Code. Le skill stanno nel repo `skills` |
 
 ## Selezione shell
 

@@ -75,7 +75,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/github/DMGiulioRomano/skills/.claude/hooks/dotfiles-tools-reminder.py\" 2>/dev/null || true"
+            "command": "python3 \"$HOME/.claude/hooks/dotfiles-tools-reminder.py\" 2>/dev/null || true"
           }
         ]
       }
