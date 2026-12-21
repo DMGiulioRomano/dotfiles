@@ -1,0 +1,119 @@
+#!/usr/bin/env -S python3 -I
+"""bookcheck — controllo automatico della qualità di EPUB, senza aprirli.
+
+Uso:
+    bookcheck libro.epub [altro.epub ...]
+
+Per ogni EPUB conta cose misurabili che rivelano una cattiva conversione:
+  - corsivi ogni 1000 parole (0 = corsivi persi, tipico delle scansioni);
+  - paragrafi spezzati: uno finisce senza punteggiatura e il seguente
+    comincia in minuscolo (cambio pagina di una scansione);
+  - paragrafi di una parola, paragrafi enormi (>3000 caratteri);
+  - sillabazioni rimaste ("pa- rola") e caratteri tipici dell'OCR;
+  - titoli nel testo, voci dell'indice (NCX), immagini.
+Segna con "<--" i valori sopra soglia. Sono euristiche: cronologie (righe
+"1923"), date ("11 giugno") ed elenchi voluti danno falsi allarmi, quindi
+guarda gli esempi prima di concludere. Non vede gli errori isolati.
+
+Solo libreria standard; licenza MIT.
+"""
+import html
+import re
+import sys
+import zipfile
+
+TERM = tuple(".!?:;»\"…)’”")
+
+
+def spine_docs(z):
+    opf_path = re.search(r'full-path="([^"]+)"', z.read("META-INF/container.xml").decode()).group(1)
+    base = opf_path.rsplit("/", 1)[0] + "/" if "/" in opf_path else ""
+    opf = z.read(opf_path).decode("utf-8", "replace")
+    items = {}
+    for tag in re.findall(r"<item\b[^>]*>", opf):
+        i, h = re.search(r'\bid="([^"]+)"', tag), re.search(r'\bhref="([^"]+)"', tag)
+        if i and h:
+            items[i.group(1)] = h.group(1)
+    order = re.findall(r'<itemref\b[^>]*idref="([^"]+)"', opf)
+    css = " ".join(z.read(n).decode("utf-8", "replace") for n in z.namelist() if n.endswith(".css"))
+    docs = []
+    for i in order:
+        if i in items:
+            try:
+                docs.append(z.read(base + items[i]).decode("utf-8", "replace"))
+            except KeyError:
+                pass
+    return docs, css
+
+
+def italic_classes(css_text):
+    out = set()
+    for sel, body in re.findall(r"([^{}]+)\{([^}]*)\}", css_text):
+        if re.search(r"font-style\s*:\s*italic", body):
+            out.update(re.findall(r"\.([\w-]+)", sel))
+    return out
+
+
+def text(s):
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", s))).strip()
+
+
+def check(path):
+    z = zipfile.ZipFile(path)
+    docs, css = spine_docs(z)
+    all_html = "\n".join(docs)
+    css += " ".join(re.findall(r"<style[^>]*>(.*?)</style>", all_html, re.S))
+    ital = italic_classes(css)
+    n_ital = len(re.findall(r"<(i|em)\b", all_html))
+    if ital:
+        n_ital += len(re.findall(r'class="[^"]*\b(%s)\b' % "|".join(map(re.escape, ital)), all_html))
+    paras = [p for p in (text(x) for x in re.findall(r"<p\b[^>]*>(.*?)</p>", all_html, re.S)) if p]
+    words = sum(len(p.split()) for p in paras)
+    heads = len(re.findall(r"<h[1-6]\b", all_html))
+    imgs = sum(1 for n in z.namelist() if re.search(r"\.(jpe?g|png|gif|svg)$", n, re.I))
+    broken = [(a, b) for a, b in zip(paras, paras[1:])
+              if not a.endswith(TERM) and re.match(r"[a-zà-ù]", b)]
+    oneword = [p for p in paras if len(p.split()) == 1 and not p.endswith(TERM)]
+    huge = sum(1 for p in paras if len(p) > 3000)
+    alltext = " ".join(paras)
+    hyph = len(re.findall(r"[a-zà-ù]- [a-zà-ù]{2,}", alltext))
+    ocr = re.findall(r"\b(?:I1|11(?= [a-zà-ù])|l1|1l)\b|[\^~|]", alltext)
+    toc = 0
+    for n in z.namelist():
+        if n.endswith(".ncx"):
+            toc = len(re.findall(r"<navPoint\b", z.read(n).decode("utf-8", "replace")))
+    lens = sorted(len(p) for p in paras) or [0]
+    print("\n== %s" % path.rsplit("/", 1)[-1])
+    print("  parole %d | paragrafi %d (mediana %d car.) | titoli %d | voci indice %d | immagini %d"
+          % (words, len(paras), lens[len(lens) // 2], heads, toc, imgs))
+    print("  corsivi: %d (%.1f ogni 1000 parole)%s"
+          % (n_ital, 1000 * n_ital / max(words, 1), "  <-- corsivi persi?" if n_ital == 0 else ""))
+    flags = {"paragrafi spezzati": len(broken), "paragrafi di una parola": len(oneword),
+             "paragrafi enormi >3000 car.": huge, "sillabazioni rimaste": hyph,
+             "sospetti OCR": len(ocr)}
+    for k, v in flags.items():
+        print("  %-28s %d%s" % (k, v, "  <--" if v > 5 else ""))
+    for a, b in broken[:3]:
+        print("    spezzato: ...%s ||| %s..." % (a[-40:], b[:30]))
+    if oneword:
+        print("    una parola:", sorted(set(oneword))[:8])
+    if ocr:
+        print("    OCR:", sorted(set(ocr))[:10])
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    rc = 0
+    for p in sys.argv[1:]:
+        try:
+            check(p)
+        except Exception as e:  # file rotto o non EPUB
+            print("\n== %s\n  ERRORE: %s" % (p, e))
+            rc = 1
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())
