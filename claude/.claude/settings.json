@@ -16,47 +16,6 @@
       "~/github/DMGiulioRomano/skills"
     ]
   },
-  "model": "opus",
-  "statusLine": {
-    "type": "command",
-    "command": "python3 \"$HOME/.claude/statusline.py\""
-  },
-  "enabledPlugins": {
-    "zoom-plugin@synced": false,
-    "productivity@synced": false,
-    "finance@synced": false,
-    "data@synced": false,
-    "cowork-plugin-management@synced": false,
-    "cc-plugin-telemetry@builtin": false,
-    "watch@claude-video": true,
-    "ponytail@ponytail": false
-  },
-  "spinnerTipsEnabled": false,
-  "modelSettings": {
-    "claude-opus-5-5": {
-      "effortLevel": "medium"
-    }
-  },
-  "tui": "fullscreen",
-  "theme": "auto",
-  "editorMode": "vim",
-  "autoScrollEnabled": false,
-  "promptSuggestionEnabled": false,
-  "extraKnownMarketplaces": {
-    "claude-video": {
-      "source": {
-        "source": "github",
-        "repo": "bradautomates/claude-video"
-      }
-    },
-    "ponytail": {
-      "source": {
-        "source": "github",
-        "repo": "DietrichGebert/ponytail"
-      }
-    }
-  },
-  "skipDangerousModePermissionPrompt": true,
   "hooks": {
     "UserPromptSubmit": [
       {
@@ -79,5 +38,45 @@
         ]
       }
     ]
-  }
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "python3 \"$HOME/.claude/statusline.py\""
+  },
+  "enabledPlugins": {
+    "zoom-plugin@synced": false,
+    "productivity@synced": false,
+    "finance@synced": false,
+    "data@synced": false,
+    "cowork-plugin-management@synced": false,
+    "cc-plugin-telemetry@builtin": false,
+    "watch@claude-video": true,
+    "ponytail@ponytail": false
+  },
+  "extraKnownMarketplaces": {
+    "claude-video": {
+      "source": {
+        "source": "github",
+        "repo": "bradautomates/claude-video"
+      }
+    },
+    "ponytail": {
+      "source": {
+        "source": "github",
+        "repo": "DietrichGebert/ponytail"
+      }
+    }
+  },
+  "spinnerTipsEnabled": false,
+  "modelSettings": {
+    "claude-opus-5-6": {
+      "effortLevel": "medium"
+    }
+  },
+  "promptSuggestionEnabled": false,
+  "tui": "fullscreen",
+  "skipDangerousModePermissionPrompt": true,
+  "theme": "auto",
+  "editorMode": "vim",
+  "autoScrollEnabled": false
 }
