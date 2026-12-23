@@ -192,7 +192,7 @@ if config.color_scheme == 'Catppuccin Latte' then
 end
 
 -- Cmd+click: cartella -> nuova tab li'; file di testo -> nuova tab con nvim;
--- file binario -> app predefinita; URL -> Firefox
+-- file binario -> app predefinita; URL -> browser predefinito
 wezterm.on('open-uri', function(window, pane, uri)
   if uri:match('^openpath:') then
     local path = uri:gsub('^openpath:', '')
@@ -225,7 +225,7 @@ wezterm.on('open-uri', function(window, pane, uri)
     end
     return false
   end
-  wezterm.open_with(uri, 'org.mozilla.firefox')
+  wezterm.open_with(uri)
   return false
 end)
 
