@@ -35,9 +35,14 @@ table.insert(hyperlink_rules, 1, {
   format = '$1',
   highlight = 1,
 })
--- Percorso assoluto Unix con 2+ segmenti -> scheme openpath (vedi open-uri)
+-- Percorso Unix con 2+ barre, assoluto o relativo -> scheme openpath (vedi open-uri)
 table.insert(hyperlink_rules, {
-  regex = [[/(?:[a-zA-Z0-9_.~-]+/){1,}[a-zA-Z0-9_.~-]*/?]],
+  regex = [[[\w.~-]*/(?:[\w.~-]+/)+[\w.~-]*]],
+  format = 'openpath:$0',
+})
+-- File .md anche con una sola barra o nessuna (README.md, docs/nota.md)
+table.insert(hyperlink_rules, {
+  regex = [[[\w.~/-]+\.md\b]],
   format = 'openpath:$0',
 })
 config.hyperlink_rules = hyperlink_rules
@@ -191,11 +196,52 @@ if config.color_scheme == 'Catppuccin Latte' then
   config.colors.foreground = '#000000'
 end
 
--- Cmd+click: cartella -> nuova tab li'; file di testo -> nuova tab con nvim;
--- file binario -> app predefinita; URL -> browser predefinito
+local function esiste(path)
+  local f = io.open(path, 'r')
+  if f then f:close() end
+  return f ~= nil
+end
+
+-- Percorso assoluto di un link: ~ e' la home; i relativi si cercano nella
+-- cartella del pane e poi in quelle superiori. nil se non esiste.
+local function risolvi_percorso(path, pane)
+  path = path:gsub('(%w)%.+$', '%1') -- punto di fine frase
+  if path:match('^~/') then path = os.getenv('HOME') .. path:sub(2) end
+  if path:match('^/') then return esiste(path) and path or nil end
+  local cwd = pane:get_current_working_dir()
+  local dir = cwd and (cwd.file_path or ''):gsub('/+$', '') or ''
+  while dir ~= '' do
+    if esiste(dir .. '/' .. path) then return dir .. '/' .. path end
+    dir = dir:match('^(.*)/[^/]*$') or ''
+  end
+  return nil
+end
+
+-- true se il file sta in un vault registrato in Obsidian (fuori dai vault
+-- Obsidian non apre nulla)
+local function in_vault_obsidian(path)
+  local f = io.open(os.getenv('HOME') .. '/Library/Application Support/obsidian/obsidian.json', 'r')
+  if not f then return false end
+  local ok, dati = pcall(wezterm.json_parse, f:read('*a'))
+  f:close()
+  for _, vault in pairs(ok and dati.vaults or {}) do
+    local radice = vault.path .. '/'
+    if path:sub(1, #radice) == radice then return true end
+  end
+  return false
+end
+
+-- Cmd+click: cartella -> nuova tab li'; .md in un vault -> Obsidian; altro
+-- file di testo -> nuova tab con nvim; file binario -> app predefinita;
+-- URL -> browser predefinito
 wezterm.on('open-uri', function(window, pane, uri)
   if uri:match('^openpath:') then
-    local path = uri:gsub('^openpath:', '')
+    local link = uri:gsub('^openpath:', '')
+    local path = risolvi_percorso(link, pane)
+    if not path then
+      window:toast_notification('WezTerm', 'File non trovato: ' .. link, nil, 4000)
+      return false
+    end
     local last = path:match('([^/]+)/?$') or ''
     local is_file = not path:match('/$') and last:match('%.')
     if is_file then
@@ -210,10 +256,19 @@ wezterm.on('open-uri', function(window, pane, uri)
       local ext = path:match('%.([^.]+)$')
       if ext and binary_exts[ext:lower()] then
         wezterm.open_with('file://' .. path)
+      elseif ext == 'md' and in_vault_obsidian(path) then
+        local codificato = path:gsub('[^%w/._~-]', function(c)
+          return string.format('%%%02X', c:byte())
+        end)
+        wezterm.open_with('obsidian://open?path=' .. codificato)
       else
         local dir = path:match('^(.*)/[^/]*$') or '.'
         window:perform_action(
-          wezterm.action.SpawnCommandInNewTab { cwd = dir, args = { 'nvim', path } },
+          -- shell di login: dal Dock WezTerm non ha nel PATH MacPorts/Homebrew
+          wezterm.action.SpawnCommandInNewTab {
+            cwd = dir,
+            args = { os.getenv('SHELL') or '/bin/zsh', '-lc', 'exec nvim "$0"', path },
+          },
           pane
         )
       end
