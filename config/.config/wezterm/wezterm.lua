@@ -171,6 +171,23 @@ end
 
 config.color_scheme = tema_per_aspetto()
 
+-- WezTerm non avvisa i programmi quando cambia tema (DEC mode 2031, issue
+-- wezterm #6454), quindi Claude Code terrebbe link e accenti con i colori
+-- vecchi. Al ricaricamento della config gli mandiamo noi la notifica:
+-- 1 = scuro, 2 = chiaro. Solo ai pane con Claude: altrove sarebbe testo spurio.
+wezterm.on('window-config-reloaded', function(window)
+  local mux_window = window:mux_window()
+  if not mux_window then return end
+  local modo = window:get_appearance():find('Dark') and '1' or '2'
+  for _, tab in ipairs(mux_window:tabs()) do
+    for _, pane in ipairs(tab:panes()) do
+      if (pane:get_foreground_process_name() or ''):find('claude') then
+        pane:send_text('\x1b[?997;' .. modo .. 'n')
+      end
+    end
+  end
+end)
+
 -- Tab nella barra del titolo, alla stessa altezza dei pulsanti della finestra
 config.window_decorations = 'INTEGRATED_BUTTONS|RESIZE'
 
