@@ -22,6 +22,13 @@ attivala con `skills/link-skill.sh <nome>`: è invocabile subito, senza riavvio.
 Consulta il catalogo quando serve a un **task**, non a ogni cambio di directory,
 e non tenerlo in contesto.
 
+## Lavori complessi
+
+Quando chiedo di pianificare un lavoro non quotidiano (review sistematiche,
+piani importanti, lavori profondi o su più sessioni), proponi in una riga la
+skill `pianifica-lavoro` e aspetta il mio sì. Non proporla per modifiche
+circoscritte o per attività che hanno già un metodo nel `CLAUDE.md` di progetto.
+
 ## Scelte sull'ambiente di Claude Code
 
 Quando si decide come organizzare Claude Code o l'ambiente di lavoro (dove
